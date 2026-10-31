@@ -106,38 +106,57 @@ export default function AuthPage() {
     setConfirmPassword("");
   }
 
+  const inputClass =
+    "w-full rounded-xl border border-[#D8DEE8] bg-[#F8FAFC] px-4 py-3.5 text-sm text-[#17263D] placeholder:text-[#98A2B3] outline-none transition duration-200 focus:border-[#8298B5] focus:bg-white focus:ring-4 focus:ring-[#8298B5]/15 disabled:opacity-60";
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#09090b] px-5 py-12 text-white">
-      <div className="w-full max-w-md">
-        <Link href="/" className="text-2xl font-bold tracking-tight">
-          NEXORA<span className="text-violet-400">.</span>
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F5F7FA] px-5 py-12 text-[#2D3542]">
+
+      {/* Decorative background */}
+      <div className="nexora-orb pointer-events-none absolute -left-32 top-10 h-80 w-80 rounded-full bg-[#D8DEE8] opacity-70 blur-3xl" />
+      <div className="nexora-orb pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-[#E2E8F0] opacity-80 blur-3xl" />
+
+      <div className="nexora-reveal relative z-10 w-full max-w-md">
+
+        {/* Brand */}
+        <Link
+          href="/"
+          className="inline-block text-3xl font-bold tracking-[-0.07em] text-[#17263D] transition hover:opacity-75"
+        >
+          NEXORA<span className="text-[#8298B5]">.</span>
         </Link>
 
-        <div className="mt-8 rounded-3xl border border-white/10 bg-zinc-900/70 p-7 shadow-2xl sm:p-9">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet-400">
-            NEXORA AI STUDIO
-          </p>
+        <div className="mt-8 rounded-[2rem] border border-[#D8DEE8] bg-white/95 p-7 shadow-[0_30px_90px_-40px_rgba(23,38,61,0.25)] backdrop-blur-xl sm:p-9">
 
-          <h1 className="mt-4 text-3xl font-bold">
-            {mode === "signup"
-              ? "Create your account"
-              : "Welcome back"}
-          </h1>
+          {/* Heading */}
+          <div className="mb-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#D8DEE8] bg-[#F5F7FA] px-3 py-2 text-xs font-semibold tracking-wide text-[#526B8A]">
+              <span className="nexora-status-dot h-2 w-2 rounded-full bg-[#8298B5]" />
+              NEXORA AI STUDIO
+            </div>
 
-          <p className="mt-3 text-sm leading-6 text-zinc-400">
-            {mode === "signup"
-              ? "Create your account to start exploring your AI workspace."
-              : "Sign in to continue to your NEXORA workspace."}
-          </p>
+            <h1 className="mt-5 text-3xl font-semibold tracking-[-0.05em] text-[#17263D]">
+              {mode === "signup"
+                ? "Create your account."
+                : "Welcome back."}
+            </h1>
 
-          <div className="mt-7 grid grid-cols-2 rounded-xl bg-zinc-950 p-1">
+            <p className="mt-3 text-sm leading-6 text-[#667085]">
+              {mode === "signup"
+                ? "Join NEXORA and start building smarter with AI."
+                : "Sign in to continue to your NEXORA workspace."}
+            </p>
+          </div>
+
+          {/* Signup / Signin tabs */}
+          <div className="grid grid-cols-2 rounded-xl border border-[#D8DEE8] bg-[#F5F7FA] p-1">
             <button
               type="button"
               onClick={() => changeMode("signup")}
-              className={`rounded-lg py-3 text-sm font-medium transition ${
+              className={`nexora-button rounded-lg py-3 text-sm font-semibold transition ${
                 mode === "signup"
-                  ? "bg-violet-600 text-white"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-[#17263D] text-white shadow-sm"
+                  : "text-[#667085] hover:bg-white hover:text-[#17263D]"
               }`}
             >
               Sign Up
@@ -146,22 +165,24 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => changeMode("signin")}
-              className={`rounded-lg py-3 text-sm font-medium transition ${
+              className={`nexora-button rounded-lg py-3 text-sm font-semibold transition ${
                 mode === "signin"
-                  ? "bg-violet-600 text-white"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-[#17263D] text-white shadow-sm"
+                  : "text-[#667085] hover:bg-white hover:text-[#17263D]"
               }`}
             >
               Sign In
             </button>
           </div>
 
+          {/* Authentication form */}
           <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+
             {mode === "signup" && (
               <div>
                 <label
                   htmlFor="username"
-                  className="mb-2 block text-sm font-medium text-zinc-200"
+                  className="mb-2 block text-sm font-semibold text-[#344054]"
                 >
                   Username
                 </label>
@@ -177,7 +198,7 @@ export default function AuthPage() {
                   maxLength={20}
                   required
                   disabled={loading}
-                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 outline-none transition focus:border-violet-500"
+                  className={inputClass}
                 />
               </div>
             )}
@@ -185,7 +206,7 @@ export default function AuthPage() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-2 block text-sm font-medium text-zinc-200"
+                className="mb-2 block text-sm font-semibold text-[#344054]"
               >
                 Email address
               </label>
@@ -199,14 +220,14 @@ export default function AuthPage() {
                 placeholder="you@example.com"
                 required
                 disabled={loading}
-                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 outline-none transition focus:border-violet-500"
+                className={inputClass}
               />
             </div>
 
             <div>
               <label
                 htmlFor="password"
-                className="mb-2 block text-sm font-medium text-zinc-200"
+                className="mb-2 block text-sm font-semibold text-[#344054]"
               >
                 Password
               </label>
@@ -225,7 +246,7 @@ export default function AuthPage() {
                 minLength={8}
                 required
                 disabled={loading}
-                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 outline-none transition focus:border-violet-500"
+                className={inputClass}
               />
             </div>
 
@@ -233,7 +254,7 @@ export default function AuthPage() {
               <div>
                 <label
                   htmlFor="confirmPassword"
-                  className="mb-2 block text-sm font-medium text-zinc-200"
+                  className="mb-2 block text-sm font-semibold text-[#344054]"
                 >
                   Confirm password
                 </label>
@@ -250,24 +271,26 @@ export default function AuthPage() {
                   minLength={8}
                   required
                   disabled={loading}
-                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 outline-none transition focus:border-violet-500"
+                  className={inputClass}
                 />
               </div>
             )}
 
+            {/* Error */}
             {error && (
               <p
                 role="alert"
-                className="break-words rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
+                className="break-words rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
               >
                 {error}
               </p>
             )}
 
+            {/* Success */}
             {message && (
               <p
                 role="status"
-                className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-700"
               >
                 {message}
               </p>
@@ -276,7 +299,7 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-violet-600 px-5 py-3.5 font-semibold transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="nexora-button w-full rounded-xl bg-[#17263D] px-5 py-4 font-semibold text-white shadow-sm hover:bg-[#263B59] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading
                 ? "Please wait..."
@@ -286,7 +309,8 @@ export default function AuthPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-zinc-400">
+          {/* Switch mode */}
+          <p className="mt-7 text-center text-sm text-[#667085]">
             {mode === "signup"
               ? "Already have an account?"
               : "New to NEXORA?"}{" "}
@@ -295,16 +319,27 @@ export default function AuthPage() {
               onClick={() =>
                 changeMode(mode === "signup" ? "signin" : "signup")
               }
-              className="font-semibold text-violet-300 hover:text-violet-200"
+              className="font-semibold text-[#526B8A] transition hover:text-[#17263D]"
             >
-              {mode === "signup" ? "Sign in" : "Create an account"}
+              {mode === "signup"
+                ? "Sign in"
+                : "Create an account"}
             </button>
           </p>
         </div>
 
-        <p className="mt-6 text-center text-xs text-zinc-500">
+        <p className="mt-6 text-center text-xs text-[#8490A1]">
           NEXORA AI · The AI engine for modern businesses.
         </p>
+
+        <div className="mt-4 text-center">
+          <Link
+            href="/"
+            className="text-xs font-medium text-[#667085] transition hover:text-[#17263D]"
+          >
+            ← Back to homepage
+          </Link>
+        </div>
       </div>
     </main>
   );
