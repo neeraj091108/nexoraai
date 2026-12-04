@@ -143,6 +143,7 @@ const navGroups = [
       { name: "Content generator", href: "/content-generator", icon: "✳" },
       { name: "Agency tools", href: "/agency-tools", icon: "⌘" },
       { name: "Saved history", href: "/history", icon: "◷" },
+      { name: "Pricing", href: "/pricing", icon: "₹" },
     ],
   },
 ];

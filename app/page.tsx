@@ -77,6 +77,13 @@ export default function Home() {
           <a href="#about" className="transition hover:text-[#17263D]">
             About
           </a>
+
+          <Link
+            href="/pricing"
+            className="transition hover:text-[#17263D]"
+          >
+            Pricing
+          </Link>
         </div>
 
         {/* Navigation buttons */}
@@ -127,6 +134,13 @@ export default function Home() {
               >
                 About
               </a>
+
+              <Link
+                href="/pricing"
+                className="rounded-xl px-4 py-3 text-sm text-[#526B8A] hover:bg-[#F5F7FA]"
+              >
+                Pricing
+              </Link>
 
               <Link
                 href="/auth"
