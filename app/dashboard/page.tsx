@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
@@ -11,6 +11,14 @@ import {
 } from "@/lib/business-metrics";
 
 type Period = "7" | "30" | "90";
+
+type UsageSummary = {
+  plan: "free" | "pro";
+  used: number;
+  limit: number;
+  remaining: number;
+  resetsAt: string;
+};
 
 const periods: Record<
   Period,
@@ -187,6 +195,78 @@ export default function DashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [metricsError, setMetricsError] = useState("");
+  const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const [usageLoading, setUsageLoading] = useState(true);
+  const [usageError, setUsageError] = useState("");
+
+  const loadUsage = useCallback(async (userId: string) => {
+    setUsageLoading(true);
+    setUsageError("");
+
+    try {
+      const now = new Date();
+
+      // The quota database uses UTC calendar months.
+      const monthStart = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+      )
+        .toISOString()
+        .slice(0, 10);
+
+      const [subscriptionResult, usageResult] = await Promise.all([
+        supabase
+          .from("user_subscriptions")
+          .select("plan, status")
+          .eq("user_id", userId)
+          .maybeSingle(),
+
+        supabase
+          .from("usage_tracking")
+          .select("generations_used")
+          .eq("user_id", userId)
+          .eq("month_start", monthStart)
+          .maybeSingle(),
+      ]);
+
+      if (subscriptionResult.error) {
+        throw subscriptionResult.error;
+      }
+
+      if (usageResult.error) {
+        throw usageResult.error;
+      }
+
+      const isPro =
+        subscriptionResult.data?.plan === "pro" &&
+        subscriptionResult.data?.status === "active";
+
+      const limit = isPro ? 100 : 15;
+      const used = usageResult.data?.generations_used ?? 0;
+
+      const resetDate = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
+      );
+
+      setUsage({
+        plan: isPro ? "pro" : "free",
+        used,
+        limit,
+        remaining: Math.max(0, limit - used),
+        resetsAt: resetDate.toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to load AI usage:", error);
+      setUsageError("Could not load your AI usage.");
+    } finally {
+      setUsageLoading(false);
+    }
+  }, []);
+
 
   // Load business metrics when the reporting period changes.
   useEffect(() => {
@@ -239,6 +319,7 @@ export default function DashboardPage() {
       }
 
       setEmail(data.session.user.email ?? "");
+      void loadUsage(data.session.user.id);
       setLoading(false);
     }
 
@@ -255,6 +336,7 @@ export default function DashboardPage() {
       }
 
       setEmail(session.user.email ?? "");
+      void loadUsage(session.user.id);
       setLoading(false);
     });
 
@@ -262,7 +344,7 @@ export default function DashboardPage() {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [router]);
+  }, [router, loadUsage]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -466,6 +548,96 @@ export default function DashboardPage() {
               Sample workspace
             </span>
           </div>
+
+          {/* AI USAGE */}
+          <section className="rounded-2xl border border-[#D8DEE8] bg-white p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8298B5]">
+                  AI WORKSPACE
+                </p>
+                <h2 className="mt-2 text-xl font-semibold text-[#17263D]">
+                  Monthly AI usage
+                </h2>
+                <p className="mt-1 text-sm text-[#667085]">
+                  Your Content Generator and Agency Tools share this allowance.
+                </p>
+              </div>
+
+              {usage && (
+                <span className="rounded-full bg-[#E9EDF3] px-3 py-1.5 text-xs font-semibold uppercase text-[#526B8A]">
+                  {usage.plan} plan
+                </span>
+              )}
+            </div>
+
+            {usageLoading ? (
+              <p className="mt-6 text-sm text-[#8490A1]">
+                Loading your AI usage...
+              </p>
+            ) : usageError ? (
+              <p role="alert" className="mt-6 text-sm text-red-600">
+                {usageError}
+              </p>
+            ) : usage ? (
+              <>
+                <div className="mt-7 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className="text-3xl font-semibold tracking-tight text-[#17263D]">
+                      {usage.used} / {usage.limit}
+                    </p>
+                    <p className="mt-1 text-xs text-[#8490A1]">
+                      Generations used this month
+                    </p>
+                  </div>
+
+                  <p className="text-sm font-medium text-[#267647]">
+                    {usage.remaining} remaining
+                  </p>
+                </div>
+
+                <div
+                  className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#E9EDF3]"
+                  role="progressbar"
+                  aria-valuenow={usage.used}
+                  aria-valuemin={0}
+                  aria-valuemax={usage.limit}
+                  aria-label="Monthly AI generation usage"
+                >
+                  <div
+                    className="h-full rounded-full bg-[#8298B5] transition-all"
+                    style={{
+                      width: `${Math.min(
+                        (usage.used / usage.limit) * 100,
+                        100
+                      )}%`,
+                    }}
+                  />
+                </div>
+
+                <div className="mt-4 flex flex-wrap justify-between gap-2 text-xs text-[#8490A1]">
+                  <span>Monthly allowance: {usage.limit}</span>
+                  <span>Resets: {usage.resetsAt}</span>
+                </div>
+
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link
+                    href="/content-generator"
+                    className="rounded-full bg-[#17263D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#263B59]"
+                  >
+                    Create content
+                  </Link>
+
+                  <Link
+                    href="/agency-tools"
+                    className="rounded-full border border-[#D8DEE8] px-5 py-2.5 text-xs font-semibold text-[#17263D] hover:bg-[#F5F7FA]"
+                  >
+                    Open agency tools
+                  </Link>
+                </div>
+              </>
+            ) : null}
+          </section>
 
           {/* GREETING */}
           <section className="flex flex-col justify-between gap-5 md:flex-row md:items-end">

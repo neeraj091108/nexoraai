@@ -5,6 +5,15 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
+type QuotaData = {
+  allowed: boolean;
+  plan: "free" | "pro";
+  used: number;
+  limit: number;
+  remaining: number;
+  resets_at: string;
+};
+
 const toolFormats: Record<string, string> = {
   "social-captions": "Social media post",
   "ad-copy": "Ad copy",
@@ -42,7 +51,7 @@ export async function POST(request: Request) {
       accessToken,
     } = await request.json();
 
-    // Validate the request.
+    // Validate the selected tool.
     if (
       typeof tool !== "string" ||
       !Object.hasOwn(toolFormats, tool)
@@ -94,30 +103,40 @@ export async function POST(request: Request) {
     // Check required environment variables.
     const apiKey = process.env.OPENAI_API_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const supabaseKey =
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-    if (!apiKey || !supabaseUrl || !supabaseAnonKey) {
+    if (!apiKey || !supabaseUrl || !supabaseKey) {
       console.error("Required server environment variables are missing.");
 
       return NextResponse.json(
-        { error: "Server configuration is incomplete. Check your environment variables." },
+        {
+          error:
+            "Server configuration is incomplete. Check your environment variables.",
+        },
         { status: 500 }
       );
     }
 
-    // Verify the signed-in Supabase user.
+    // Create a Supabase client using the signed-in user's token.
     const supabase = createClient(
       supabaseUrl,
-      supabaseAnonKey,
+      supabaseKey,
       {
         auth: {
           persistSession: false,
           autoRefreshToken: false,
           detectSessionInUrl: false,
         },
+        global: {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
       }
     );
 
+    // Verify the signed-in user.
     const {
       data: { user },
       error: authError,
@@ -125,12 +144,44 @@ export async function POST(request: Request) {
 
     if (authError || !user) {
       return NextResponse.json(
-        { error: "Your session is invalid or expired. Please sign in again." },
+        {
+          error:
+            "Your session is invalid or expired. Please sign in again.",
+        },
         { status: 401 }
       );
     }
 
-    // Create the correct instructions for the selected tool.
+    // Reserve one generation from the shared monthly allowance.
+    const { data: quotaData, error: quotaError } =
+      await supabase.rpc("consume_generation");
+
+    if (quotaError || !quotaData) {
+      console.error("NEXORA quota error:", quotaError?.message);
+
+      return NextResponse.json(
+        {
+          error:
+            "Unable to check your monthly usage. Please try again.",
+        },
+        { status: 500 }
+      );
+    }
+
+    const quota = quotaData as QuotaData;
+
+    // Stop if the user has reached the monthly limit.
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: "Your monthly generation limit has been reached.",
+          usage: quota,
+        },
+        { status: 429 }
+      );
+    }
+
+    // Create instructions for the selected agency tool.
     let instructions = "";
 
     switch (tool) {
@@ -180,9 +231,13 @@ Do not invent discounts or business claims.
 
     const openai = new OpenAI({ apiKey });
 
-    const response = await openai.responses.create({
-      model: "gpt-4.1-mini",
-      instructions: `
+    let content = "";
+
+    // Generate content and refund the reservation if AI fails.
+    try {
+      const response = await openai.responses.create({
+        model: "gpt-4.1-mini",
+        instructions: `
 You are NEXORA AI, an assistant for digital marketing and web agencies.
 Create original, client-ready marketing content.
 Writing tone: ${selectedTone}
@@ -192,40 +247,67 @@ ${instructions}
 Follow the user's topic, stay relevant, and return clean, usable text.
 If important business details are missing, avoid inventing facts.
 `,
-      input: topic.trim(),
-    });
+        input: topic.trim(),
+      });
 
-    const content = response.output_text?.trim();
+      content = response.output_text?.trim() || "";
 
-    if (!content) {
+      if (!content) {
+        throw new Error("EMPTY_AI_RESPONSE");
+      }
+    } catch (aiError) {
+      const { error: releaseError } =
+        await supabase.rpc("release_generation");
+
+      if (releaseError) {
+        console.error(
+          "NEXORA usage refund error:",
+          releaseError.message
+        );
+      }
+
+      console.error("NEXORA OpenAI generation error:", aiError);
+
+      if (
+        aiError instanceof OpenAI.APIError &&
+        aiError.status === 429
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "The AI provider is temporarily unavailable or its API quota has been reached. Your NEXORA generation allowance has been refunded.",
+          },
+          { status: 502 }
+        );
+      }
+
       return NextResponse.json(
-        { error: "The AI returned an empty response. Please try again." },
+        {
+          error:
+            aiError instanceof Error &&
+            aiError.message === "EMPTY_AI_RESPONSE"
+              ? "The AI returned an empty response. Please try again."
+              : "AI generation failed. Your generation allowance has been refunded. Please try again.",
+        },
         { status: 502 }
       );
     }
 
-    // The Save button on the frontend handles database insertion.
-    // This route generates content only, preventing duplicate history records.
+    // Successful generation counts, even if the user does not save it.
     return NextResponse.json({
       content,
       format: toolFormats[tool],
       tool,
+      usage: quota,
     });
   } catch (error) {
     console.error("Agency tools API error:", error);
 
-    if (
-      error instanceof OpenAI.APIError &&
-      error.status === 429
-    ) {
-      return NextResponse.json(
-        { error: "AI usage limit reached. Check your OpenAI API quota and billing." },
-        { status: 429 }
-      );
-    }
-
     return NextResponse.json(
-      { error: "Unable to generate content right now. Please try again." },
+      {
+        error:
+          "Unable to generate content right now. Please try again.",
+      },
       { status: 500 }
     );
   }
