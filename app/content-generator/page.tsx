@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 type ContentFormat =
   | "Social media post"
@@ -40,16 +41,35 @@ export default function ContentGeneratorPage() {
     setGeneratedContent("");
 
     try {
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic: topic.trim(),
-          format,
-          tone,
-          keywords: keywords.trim(),
-        }),
-      });
+      const { data: sessionData, error: sessionError } =
+  await supabase.auth.getSession();
+
+if (sessionError || !sessionData.session) {
+  setError("Please sign in before generating content.");
+  return;
+}
+
+const {
+  data: { session },
+  error: tokenError,
+} = await supabase.auth.getSession();
+
+if (tokenError || !session?.access_token) {
+  setError("Your session has expired. Please sign in again.");
+  return;
+}
+
+const response = await fetch("/api/generate", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    topic: topic.trim(),
+    format,
+    tone,
+    keywords: keywords.trim(),
+    accessToken: session.access_token,
+  }),
+});
 
       const result = await response.json();
 

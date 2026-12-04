@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -16,11 +17,17 @@ export async function POST(request: Request) {
         ? body.format
         : "Social media post";
     const tone =
-      typeof body.tone === "string" ? body.tone : "Professional";
+      typeof body.tone === "string"
+        ? body.tone
+        : "Professional";
     const keywords =
-      typeof body.keywords === "string" ? body.keywords.trim() : "";
+      typeof body.keywords === "string"
+        ? body.keywords.trim()
+        : "";
     const accessToken =
-      typeof body.accessToken === "string" ? body.accessToken : "";
+      typeof body.accessToken === "string"
+        ? body.accessToken
+        : "";
 
     if (!topic || topic.length > 2000) {
       return NextResponse.json(
@@ -36,23 +43,29 @@ export async function POST(request: Request) {
       );
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = process.env.NVIDIA_API_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseKey =
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
     if (!apiKey) {
       return NextResponse.json(
-        { error: "OpenAI API configuration is missing." },
+        { error: "NVIDIA API configuration is missing." },
         { status: 500 }
       );
     }
 
-    if (!supabaseUrl || !supabaseAnonKey) {
+    if (!supabaseUrl || !supabaseKey) {
       return NextResponse.json(
         { error: "Supabase configuration is missing." },
         { status: 500 }
       );
     }
+
+    const nvidia = new OpenAI({
+  apiKey,
+  baseURL: "https://integrate.api.nvidia.com/v1",
+});
 
     const allowedFormats = [
       "Social media post",
@@ -82,18 +95,21 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify the signed-in user using their access token.
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-      global: {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
+    const supabase = createClient(
+      supabaseUrl,
+      supabaseKey,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
         },
-      },
-    });
+        global: {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+      }
+    );
 
     const {
       data: { user },
@@ -102,38 +118,50 @@ export async function POST(request: Request) {
 
     if (authError || !user) {
       return NextResponse.json(
-        { error: "Your session is invalid or expired. Please sign in again." },
+        {
+          error:
+            "Your session is invalid or expired. Please sign in again.",
+        },
         { status: 401 }
       );
     }
 
-    // Generate the requested marketing content.
-    const openai = new OpenAI({ apiKey });
-
-    const response = await openai.responses.create({
-      model: "gpt-4.1-mini",
-      instructions:
-        "You are NEXORA, an expert marketing copywriter. " +
-        "Create original, useful marketing content for businesses. " +
-        "Follow the requested format and tone. Return finished content only.",
-      input:
-        `Topic or business: ${topic}\n` +
-        `Format: ${format}\n` +
-        `Tone: ${tone}\n` +
-        `Keywords: ${keywords || "Use relevant keywords naturally"}\n` +
-        "Return the finished content only.",
+    const response = await nvidia.chat.completions.create({
+      model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are NEXORA, an expert marketing copywriter. " +
+            "Create original, useful, high-quality marketing content. " +
+            "Follow the requested format and tone. " +
+            "Return finished content only.",
+        },
+        {
+          role: "user",
+          content:
+            `Topic or business: ${topic}\n` +
+            `Format: ${format}\n` +
+            `Tone: ${tone}\n` +
+            `Keywords: ${keywords || "Use relevant keywords naturally"}\n` +
+            "Create the finished marketing content.",
+        },
+      ],
+      temperature: 0.7,
+      max_tokens: 1500,
+      stream: false,
     });
 
-    const content = response.output_text?.trim();
+    const content =
+      response.choices[0]?.message?.content?.trim();
 
-    if (!content) {
+    if (!content || typeof content !== "string") {
       return NextResponse.json(
         { error: "The AI returned empty content. Please try again." },
         { status: 502 }
       );
     }
 
-    // Save the content as the signed-in user.
     const { data: savedItem, error: saveError } = await supabase
       .from("generated_content")
       .insert({
@@ -148,7 +176,6 @@ export async function POST(request: Request) {
 
     if (saveError) {
       console.error("NEXORA save error:", saveError.message);
-
       return NextResponse.json(
         {
           error:
@@ -167,7 +194,9 @@ export async function POST(request: Request) {
     console.error("NEXORA generation error:", error);
 
     const message =
-      error instanceof Error ? error.message : "Unknown server error";
+      error instanceof Error
+        ? error.message
+        : "Unknown server error";
 
     return NextResponse.json(
       {
