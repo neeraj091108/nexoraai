@@ -461,30 +461,47 @@ export default function Home() {
           </div>
         </div>
       </section>
+  
+      
+{/* FOOTER */}
 
-      {/* FOOTER */}
-      <footer className="border-t border-[#D8DEE8] px-4 py-8 sm:px-8 lg:px-12">
+<footer className="border-t border-[#D8DEE8] px-4 py-8 sm:px-8 lg:px-12">
+  <div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 sm:flex-row sm:items-center sm:gap-4">
 
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
+    <Link
+      href="/"
+      className="text-lg font-bold tracking-[-0.06em]"
+    >
+      NEXORA<span className="text-[#8298B5]">.</span>
+    </Link>
 
-          <Link
-            href="/"
-            className="text-lg font-bold tracking-[-0.06em]"
-          >
-            NEXORA<span className="text-[#8298B5]">.</span>
-          </Link>
+    <p className="text-sm text-[#667085]">
+      The AI engine for modern businesses.
+    </p>
 
-          <p className="text-sm text-[#667085]">
-            The AI engine for modern businesses.
-          </p>
+    <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#667085]">
+      <Link href="/privacy" className="transition hover:text-[#17263D]">
+        Privacy Policy
+      </Link>
 
-          <p className="text-xs text-[#8490A1]">
-            © {new Date().getFullYear()} NEXORA. All rights reserved.
-          </p>
+      <Link href="/terms" className="transition hover:text-[#17263D]">
+        Terms of Service
+      </Link>
 
-        </div>
-      </footer>
+      <a
+        href="mailto:support.nexoraaiii@gmail.com"
+        className="transition hover:text-[#17263D]"
+      >
+        Contact
+      </a>
+    </div>
 
-    </main>
+    <p className="text-xs text-[#8490A1]">
+      © {new Date().getFullYear()} NEXORA. All rights reserved.
+    </p>
+
+  </div>
+</footer>
+</main>
   );
 }
