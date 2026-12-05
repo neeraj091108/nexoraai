@@ -107,7 +107,11 @@ export async function POST(request: Request) {
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
     if (!apiKey || !supabaseUrl || !supabaseKey) {
-      console.error("Required server environment variables are missing.");
+      console.error("Environment variable check:", {
+  hasOpenAIKey: Boolean(apiKey),
+  hasSupabaseUrl: Boolean(supabaseUrl),
+  hasSupabasePublishableKey: Boolean(supabaseKey),
+});
 
       return NextResponse.json(
         {
